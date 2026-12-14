@@ -1,0 +1,20 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Local Python environments
+.venv/
+venv/
+env/
+
+# Local database and uploaded/generated files
+*.sqlite3
+*.sqlite3-journal
+/media/
+/staticfiles/
+*.log
