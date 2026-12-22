@@ -3,16 +3,25 @@ from pathlib import Path
 from datetime import timedelta
 from dotenv import load_dotenv
 
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+load_dotenv(dotenv_path=BASE_DIR / '.env', override=False)
+
+def env_value(name, default=''):
+    value = os.getenv(name, default)
+    return value.strip() if value else default
+
 # Gemini AI – set GEMINI_API_KEY in your environment or .env file
-GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
+GEMINI_API_KEY = env_value('GEMINI_API_KEY')
 
 # Paystack settings
-PAYSTACK_SECRET_KEY = os.getenv('PAYSTACK_SECRET_KEY', '')
-PAYSTACK_PUBLIC_KEY = os.getenv('PAYSTACK_PUBLIC_KEY', '')
+PAYSTACK_SECRET_KEY = env_value('PAYSTACK_SECRET_KEY')
+if PAYSTACK_SECRET_KEY and not (
+    PAYSTACK_SECRET_KEY.startswith('sk_test_')
+    or PAYSTACK_SECRET_KEY.startswith('sk_live_')
+):
+    PAYSTACK_SECRET_KEY = ''
+PAYSTACK_PUBLIC_KEY = env_value('PAYSTACK_PUBLIC_KEY')
 
 SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure--gce5289$6v#g*)cquis-mx9gti8fly2n3s9tk3-bpw)4-pyet')
 

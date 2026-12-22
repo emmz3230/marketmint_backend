@@ -27,27 +27,68 @@ def initialize_payment(request):
     Customer initializes payment for unpaid orders.
     Expects { "order_ids": [1, 2] }
     """
-    order_ids = request.data.get('order_ids', [])
-    if not order_ids or not isinstance(order_ids, list):
+    if not PAYSTACK_SECRET_KEY:
+        return Response(
+            {
+                "error": "Payment gateway is not configured.",
+                "details": "Set PAYSTACK_SECRET_KEY in the backend environment.",
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE
+        )
+
+    order_ids = request.data.get('order_ids')
+    if not isinstance(order_ids, list) or not order_ids:
         return Response(
             {"error": "Please provide a valid list of order_ids."},
             status=status.HTTP_400_BAD_REQUEST
         )
 
-    # Fetch unpaid orders belonging to the customer
-    orders = Order.objects.filter(id__in=order_ids, customer=request.user, is_paid=False)
-
-    if not orders.exists():
+    try:
+        order_ids = [int(order_id) for order_id in order_ids]
+    except (TypeError, ValueError):
         return Response(
-            {"error": "No valid unpaid orders found."},
+            {"error": "order_ids must contain valid order IDs."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Fetch unpaid orders belonging to the customer
+    orders = Order.objects.filter(
+        id__in=set(order_ids),
+        customer=request.user,
+        is_paid=False,
+    )
+
+    found_ids = set(orders.values_list('id', flat=True))
+    missing_ids = sorted(set(order_ids) - found_ids)
+    if not found_ids:
+        return Response(
+            {
+                "error": "No valid unpaid orders found.",
+                "invalid_order_ids": missing_ids,
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if missing_ids:
+        return Response(
+            {
+                "error": "One or more order IDs are invalid, already paid, or belong to another customer.",
+                "invalid_order_ids": missing_ids,
+            },
             status=status.HTTP_400_BAD_REQUEST
         )
 
     # Calculate total amount to pay across all selected orders
-    total_amount = sum(order.total_price for order in orders)
+    total_amount = sum((order.total_price for order in orders), Decimal('0'))
     
     # Paystack requires amount in kobo (base currency * 100)
     amount_in_kobo = int(total_amount * 100)
+    if amount_in_kobo <= 0:
+        return Response(
+            {"error": "Payment amount must be greater than zero."},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
     email = request.user.email
 
     if not email:
@@ -71,8 +112,16 @@ def initialize_payment(request):
         payload["callback_url"] = callback_url
 
     try:
-        res = requests.post(PAYSTACK_INITIALIZE_URL, json=payload, headers=headers)
-        res_data = res.json()
+        res = requests.post(
+            PAYSTACK_INITIALIZE_URL,
+            json=payload,
+            headers=headers,
+            timeout=30,
+        )
+        try:
+            res_data = res.json()
+        except requests.exceptions.JSONDecodeError:
+            res_data = {}
 
         if res.status_code == 200 and res_data.get('status'):
             data = res_data['data']
