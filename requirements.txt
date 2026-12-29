@@ -34,3 +34,7 @@ tzdata==2025.3
 urllib3==2.6.3
 websockets==16.0
 python-dotenv
+dj-database-url==3.0.1
+psycopg[binary]==3.2.10
+gunicorn
+whitenoise
