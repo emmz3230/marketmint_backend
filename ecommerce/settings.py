@@ -170,3 +170,19 @@ CORS_ALLOW_HEADERS = [
     "x-requested-with",
     "x-session-id",
 ]
+
+EMAIL_BACKEND = env_value(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend',
+)
+EMAIL_HOST = env_value('EMAIL_HOST')
+EMAIL_PORT = int(env_value('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = env_value('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = env_value('EMAIL_HOST_PASSWORD')
+EMAIL_USE_TLS = env_value('EMAIL_USE_TLS', 'True').lower() == 'true'
+EMAIL_USE_SSL = env_value('EMAIL_USE_SSL', 'False').lower() == 'true'
+DEFAULT_FROM_EMAIL = env_value('DEFAULT_FROM_EMAIL', 'Marketmint <noreply@marketmint.local>')
+PASSWORD_RESET_URL = env_value(
+    'PASSWORD_RESET_URL',
+    'http://localhost:8080/reset-password',
+)
